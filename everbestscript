@@ -1,166 +1,183 @@
 --[[ 
-    YAMAN'S HUB V11 - RIVALS SPECIAL
-    - "P" Tuşu: Menü Aç/Kapat
+    YAMAN'S HUB V13 - ANIMATED & OPTIMIZED
+    - "M" Tuşu: Menü Aç/Kapat (Smooth Animation)
     - "N" Tuşu: Aimbot Toggle
-    - YENİ: Skin/Visual Changer (Client-Side)
-    - YENİ: Triggerbot & NoRecoil
+    - Gelişmiş FOV ve ESP
 ]]--
 
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 local LocalPlayer = Players.LocalPlayer
 local Camera = workspace.CurrentCamera
-local Mouse = LocalPlayer:GetMouse()
 
 -- AYARLAR
 local Config = {
     Aimbot = false,
-    AimbotSmooth = 0.1,
-    FovSize = 180,
+    AimbotSmooth = 0.08,
+    FovSize = 150,
+    ShowFov = true,
     Esp = false,
-    Triggerbot = false,
-    SkinChanger = false, -- Yeni
-    NoRecoil = false,
+    SkinHack = false,
     Visible = true
 }
 
--- UI ANA YAPI (V10 Tasarımı Korundu)
+-- FOV GÖRSELİ
+local FovCircle = Drawing.new("Circle")
+FovCircle.Thickness = 1.5
+FovCircle.Color = Color3.fromRGB(255, 80, 0)
+FovCircle.Transparency = 0.8
+FovCircle.Filled = false
+
+-- UI ANA YAPI
 local ScreenGui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
-ScreenGui.Name = "YamansHubV11"
+ScreenGui.Name = "YamansHubV13"
 ScreenGui.ResetOnSpawn = false
 
 local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0, 600, 0, 420)
-MainFrame.Position = UDim2.new(0.5, -300, 0.5, -210)
-MainFrame.BackgroundColor3 = Color3.fromRGB(10, 10, 12)
+MainFrame.Size = UDim2.new(0, 580, 0, 400)
+MainFrame.Position = UDim2.new(0.5, -290, 0.5, -200)
+MainFrame.BackgroundColor3 = Color3.fromRGB(250, 250, 250)
 MainFrame.BorderSizePixel = 0
+MainFrame.ClipsDescendants = true
 
-local Glow = Instance.new("Frame", MainFrame)
-Glow.Size = UDim2.new(1, 6, 1, 6)
-Glow.Position = UDim2.new(0, -3, 0, -3)
-Glow.BackgroundColor3 = Color3.fromRGB(255, 69, 0)
-Glow.ZIndex = 0
+local Corner = Instance.new("UICorner", MainFrame)
+Corner.CornerRadius = UDim.new(0, 18)
 
+-- Gölge Efekti (Shadow)
+local Shadow = Instance.new("ImageLabel", MainFrame)
+Shadow.Size = UDim2.new(1, 40, 1, 40)
+Shadow.Position = UDim2.new(0, -20, 0, -20)
+Shadow.BackgroundTransparency = 1
+Shadow.Image = "rbxassetid://6014264792"
+Shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+Shadow.ImageTransparency = 0.8
+Shadow.ZIndex = -1
+
+-- SIDEBAR
 local Sidebar = Instance.new("Frame", MainFrame)
-Sidebar.Size = UDim2.new(0, 150, 1, 0)
-Sidebar.BackgroundColor3 = Color3.fromRGB(5, 5, 7)
+Sidebar.Size = UDim2.new(0, 160, 1, 0)
+Sidebar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+Sidebar.BorderSizePixel = 0
+Instance.new("UICorner", Sidebar).CornerRadius = UDim.new(0, 18)
 
 local Title = Instance.new("TextLabel", Sidebar)
-Title.Size = UDim2.new(1, 0, 0, 60)
-Title.Text = "YAMAN'S HUB"
-Title.TextColor3 = Color3.fromRGB(255, 69, 0)
+Title.Size = UDim2.new(1, 0, 0, 70)
+Title.Text = "Yaman's Hub"
+Title.TextColor3 = Color3.fromRGB(255, 80, 0)
 Title.Font = Enum.Font.GothamBold
-Title.TextSize = 20
+Title.TextSize = 22
 Title.BackgroundTransparency = 1
 
-local TabContainer = Instance.new("Frame", MainFrame)
-TabContainer.Size = UDim2.new(1, -160, 1, -20)
-TabContainer.Position = UDim2.new(0, 155, 0, 10)
-TabContainer.BackgroundTransparency = 1
+-- İÇERİK ALANI
+local Content = Instance.new("ScrollingFrame", MainFrame)
+Content.Size = UDim2.new(1, -190, 1, -40)
+Content.Position = UDim2.new(0, 180, 0, 20)
+Content.BackgroundTransparency = 1
+Content.ScrollBarThickness = 0
+local UIList = Instance.new("UIListLayout", Content)
+UIList.Padding = UDim.new(0, 12)
 
-local function CreateTab(name)
-    local Page = Instance.new("ScrollingFrame", TabContainer)
-    Page.Size = UDim2.new(1, 0, 1, 0)
-    Page.BackgroundTransparency = 1
-    Page.Visible = false
-    Page.ScrollBarThickness = 3
-    local List = Instance.new("UIListLayout", Page)
-    List.Padding = UDim.new(0, 8)
-    
-    local Btn = Instance.new("TextButton", Sidebar)
-    Btn.Size = UDim2.new(0.9, 0, 0, 40)
-    Btn.Position = UDim2.new(0.05, 0, 0, 70 + (#Sidebar:GetChildren()-2)*45)
-    Btn.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-    Btn.Text = name
-    Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+-- MODERN BUTON & ANIMASYONLU TOGGLE
+local function AddToggle(text, configKey)
+    local Btn = Instance.new("TextButton", Content)
+    Btn.Size = UDim2.new(0.96, 0, 0, 50)
+    Btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    Btn.Text = "  " .. text
+    Btn.TextColor3 = Color3.fromRGB(60, 60, 60)
     Btn.Font = Enum.Font.GothamMedium
-    Btn.MouseButton1Click:Connect(function()
-        for _,v in pairs(TabContainer:GetChildren()) do v.Visible = false end
-        Page.Visible = true
-    end)
-    return Page
-end
-
-local Combat = CreateTab("Combat")
-local Skins = CreateTab("Skins / Visuals") -- Yeni Sekme
-Combat.Visible = true
-
-local function AddToggle(parent, text, configKey)
-    local f = Instance.new("Frame", parent)
-    f.Size = UDim2.new(1, -10, 0, 45)
-    f.BackgroundColor3 = Color3.fromRGB(18, 18, 22)
-    local l = Instance.new("TextLabel", f)
-    l.Size = UDim2.new(0.7, 0, 1, 0)
-    l.Position = UDim2.new(0.05, 0, 0, 0)
-    l.Text = text
-    l.TextColor3 = Color3.fromRGB(200, 200, 200)
-    l.Font = Enum.Font.Gotham
-    l.BackgroundTransparency = 1
-    l.TextXAlignment = "Left"
+    Btn.TextSize = 15
+    Btn.TextXAlignment = Enum.TextXAlignment.Left
+    Btn.BorderSizePixel = 0
+    Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 12)
     
-    local s = Instance.new("TextButton", f)
-    s.Size = UDim2.new(0, 50, 0, 24)
-    s.Position = UDim2.new(0.8, 0, 0.25, 0)
-    s.BackgroundColor3 = Config[configKey] and Color3.fromRGB(255, 69, 0) or Color3.fromRGB(40, 40, 45)
-    s.Text = ""
-    s.MouseButton1Click:Connect(function()
+    local Indicator = Instance.new("Frame", Btn)
+    Indicator.Size = UDim2.new(0, 40, 0, 20)
+    Indicator.Position = UDim2.new(0.82, 0, 0.3, 0)
+    Indicator.BackgroundColor3 = Config[configKey] and Color3.fromRGB(255, 80, 0) or Color3.fromRGB(230, 230, 230)
+    Instance.new("UICorner", Indicator).CornerRadius = UDim.new(1, 0)
+
+    Btn.MouseButton1Click:Connect(function()
         Config[configKey] = not Config[configKey]
-        s.BackgroundColor3 = Config[configKey] and Color3.fromRGB(255, 69, 0) or Color3.fromRGB(40, 40, 45)
+        local targetColor = Config[configKey] and Color3.fromRGB(255, 80, 0) or Color3.fromRGB(230, 230, 230)
+        TweenService:Create(Indicator, TweenInfo.new(0.3), {BackgroundColor3 = targetColor}):Play()
     end)
 end
 
--- ÖZELLİKLER
-AddToggle(Combat, "Aimbot (N Key)", "Aimbot")
-AddToggle(Combat, "Triggerbot", "Triggerbot")
-AddToggle(Skins, "Rivals Skin Hack (Local)", "SkinChanger")
+-- FOV AYARI
+local FovBtn = Instance.new("TextButton", Content)
+FovBtn.Size = UDim2.new(0.96, 0, 0, 50)
+FovBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+FovBtn.Text = "  FOV Ayarı: " .. Config.FovSize
+FovBtn.TextColor3 = Color3.fromRGB(60, 60, 60)
+FovBtn.Font = Enum.Font.GothamMedium
+FovBtn.TextXAlignment = Enum.TextXAlignment.Left
+Instance.new("UICorner", FovBtn).CornerRadius = UDim.new(0, 12)
 
--- SKIN HACK FONKSİYONU
-local function ApplySkin()
-    if Config.SkinChanger and LocalPlayer.Character then
-        -- Rivals için örnek: Silah veya kıyafet materyallerini ForceField veya Neon yapar
-        for _, v in pairs(LocalPlayer.Character:GetDescendants()) do
-            if v:IsA("MeshPart") or v:IsA("Part") then
-                v.Material = Enum.Material.ForceField -- Havalı bir görünüm verir
-                v.Color = Color3.fromRGB(255, 69, 0) -- Antalya Turuncusu
-            end
-        end
-    end
+FovBtn.MouseButton1Click:Connect(function()
+    Config.FovSize = Config.FovSize + 50
+    if Config.FovSize > 500 then Config.FovSize = 100 end
+    FovBtn.Text = "  FOV Ayarı: " .. Config.FovSize
+end)
+
+AddToggle("Auto-Lock Aimbot", "Aimbot")
+AddToggle("Elite Player ESP", "Esp")
+AddToggle("Rivals Skin Changer", "SkinHack")
+
+-- AÇILIŞ/KAPANIŞ ANİMASYONU (M TUŞU)
+local function ToggleMenu()
+    Config.Visible = not Config.Visible
+    local targetPos = Config.Visible and UDim2.new(0.5, -290, 0.5, -200) or UDim2.new(0.5, -290, 1.2, 0)
+    local targetTrans = Config.Visible and 0 or 1
+    
+    TweenService:Create(MainFrame, TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {Position = targetPos}):Play()
+    -- Ekstra: FOV çemberi menü kapalıyken de çalışır ama sadece menüden kontrol edersin.
 end
 
 -- CORE DÖNGÜ
 RunService.RenderStepped:Connect(function()
-    -- Triggerbot
-    if Config.Triggerbot and Mouse.Target then
-        local target = Mouse.Target.Parent
-        if target:FindFirstChild("Humanoid") and target.Name ~= LocalPlayer.Name then
-            mouse1click()
-        end
-    end
+    FovCircle.Visible = Config.ShowFov and Config.Visible
+    FovCircle.Position = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+    FovCircle.Radius = Config.FovSize
 
-    -- Aimbot
     if Config.Aimbot then
-        local t = nil
-        local d = Config.FovSize
-        for _,p in pairs(Players:GetPlayers()) do
+        local target = nil
+        local maxD = Config.FovSize
+        for _, p in pairs(Players:GetPlayers()) do
             if p ~= LocalPlayer and p.Character and p.Character:FindFirstChild("Head") then
                 local pos, vis = Camera:WorldToScreenPoint(p.Character.Head.Position)
                 if vis then
-                    local mag = (Vector2.new(pos.X, pos.Y) - Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)).Magnitude
-                    if mag < d then t = p.Character.Head.Position d = mag end
+                    local mag = (Vector2.new(pos.X, pos.Y) - FovCircle.Position).Magnitude
+                    if mag < maxD then target = p.Character.Head maxD = mag end
                 end
             end
         end
-        if t then Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, t), Config.AimbotSmooth) end
+        if target then
+            Camera.CFrame = Camera.CFrame:Lerp(CFrame.new(Camera.CFrame.Position, target.Position), Config.AimbotSmooth)
+        end
     end
-    
-    -- Skin Changer Check
-    if Config.SkinChanger then ApplySkin() end
+
+    if Config.Esp then
+        for _, p in pairs(Players:GetPlayers()) do
+            if p.Character then
+                local h = p.Character:FindFirstChild("EliteESP") or Instance.new("Highlight", p.Character)
+                h.Name = "EliteESP"
+                h.Enabled = true
+                h.FillColor = Color3.fromRGB(255, 80, 0)
+                h.OutlineColor = Color3.fromRGB(255, 255, 255)
+            end
+        end
+    end
 end)
 
--- TUŞLAR
+-- TUŞ KONTROLLERİ
 UserInputService.InputBegan:Connect(function(i, g)
     if g then return end
-    if i.KeyCode == Enum.KeyCode.P then MainFrame.Visible = not MainFrame.Visible end
-    if i.KeyCode == Enum.KeyCode.N then Config.Aimbot = not Config.Aimbot end
+    if i.KeyCode == Enum.KeyCode.M then
+        ToggleMenu()
+    end
+    if i.KeyCode == Enum.KeyCode.N then
+        Config.Aimbot = not Config.Aimbot
+    end
 end)
